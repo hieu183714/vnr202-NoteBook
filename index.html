@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sổ Tay 3D - <VNR2022-NoteBook></title>
+    <style>
+     body { 
+            margin: 0; 
+            overflow: hidden; 
+            background: radial-gradient(circle, #ffffff 0%, #e0e0e0 100%); /* <--- Nền gradient tỏa sáng */
+        }
+        canvas { display: block; }
+        #info {
+            position: absolute; top: 20px; width: 100%; text-align: center; color: #f1c40f;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 18px; font-weight: bold;
+            pointer-events: none; text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        #close-detail {
+            position: absolute; top: 60px; right: 20px; padding: 10px 20px;
+            background-color: #f1c40f; color: #1a1a1a; font-family: 'Segoe UI'; font-weight: bold;
+            border: none; border-radius: 5px; cursor: pointer; display: none; /* Ẩn lúc đầu */
+        }
+    </style>
+</head>
+<body>
+    <div id="info">Kéo chuột để xoay - Lăn chuột để zoom - Click 2 lần để xem chi tiết - giữ chuột phải để di chuyển trái phải</div>
+    <button id="close-detail">Quay lại</button>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // 1. Khởi tạo Scene, Camera, Renderer
+        const scene = new THREE.Scene();
+        // scene.background = new THREE.Color(0xf5f5f5);
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 10, 20); // Vị trí camera tổng thể
+
+        
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        // 2. Thêm ánh sáng
+       // 2. Thêm ánh sáng (tăng cường độ)
+        const ambientLight = new THREE.AmbientLight(0xffffff, 1.0); // <--- Tăng từ 0.9 lên 1.0
+        scene.add(ambientLight);
+        
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 0.9); // <--- Tăng từ 0.7 lên 0.9
+        directionalLight.position.set(5, 10, 7.5);
+        scene.add(directionalLight);
+
+        // 3. Chuẩn bị 10 bìa khác nhau
+        // 3. Chuẩn bị 10 bìa khác nhau bằng vòng lặp tự động
+        const textureLoader = new THREE.TextureLoader();
+        const coverImages = [];
+        
+        // Vòng lặp chạy từ 1 đến 10 để tạo tên file tự động
+        for (let i = 1; i <= 10; i++) {
+            coverImages.push(`bia${i}.jpg`); // Bro đổi thành `${i}.png` nếu chỉ đặt tên là 1.png
+        }
+        
+        const coverTextures = coverImages.map(img => textureLoader.load(img)); // Tải 10 texture
+
+        // 4. Hàm tạo ra MỘT cuốn sổ và dán texture bìa
+        function createNotebook(texture) {
+            const notebook = new THREE.Group();
+
+            // a. Tạo bìa trước với texture được truyền vào
+            const frontCoverGeometry = new THREE.BoxGeometry(3, 4, 0.05);
+            const frontCoverMaterial = new THREE.MeshStandardMaterial({ map: texture });
+            const frontCover = new THREE.Mesh(frontCoverGeometry, frontCoverMaterial);
+            notebook.add(frontCover);
+
+            // b. Tạo bìa sau
+            const backCoverGeometry = new THREE.BoxGeometry(3, 4, 0.05);
+            const backCoverMaterial = new THREE.MeshStandardMaterial({ color: 0x3d1c1d }); // Màu đỏ đô tối
+            const backCover = new THREE.Mesh(backCoverGeometry, backCoverMaterial);
+            backCover.position.z = -0.3; // Đặt bìa sau ở phía sau
+            notebook.add(backCover);
+
+            // c. Tạo các trang giấy
+            const pagesGeometry = new THREE.BoxGeometry(2.8, 3.8, 0.25);
+            const pagesMaterial = new THREE.MeshStandardMaterial({ color: 0xf5f5dc }); // Màu ngà cho giấy
+            const pages = new THREE.Mesh(pagesGeometry, pagesMaterial);
+            pages.position.z = -0.15; // Đặt các trang giấy ở giữa
+            notebook.add(pages);
+
+            // d. Tạo gáy lò xo
+            const coilGroup = new THREE.Group();
+            const coilMaterial = new THREE.MeshStandardMaterial({ color: 0xc0c0c0, metalness: 0.8, roughness: 0.2 }); // Màu bạc kim loại
+            const numCoils = 15; // Số vòng lò xo
+            for (let i = 0; i < numCoils; i++) {
+                const coilGeometry = new THREE.TorusGeometry(0.08, 0.01, 16, 50); // Bán kính vòng, độ dày, chi tiết
+                const coil = new THREE.Mesh(coilGeometry, coilMaterial);
+                coil.position.x = -1.55; // Vị trí bên trái của cuốn sổ
+                coil.position.y = -2 + (4 / numCoils * i) + (2 / numCoils); // Phân bố đều theo chiều cao
+                coil.rotation.z = Math.PI / 2; // Xoay ngang vòng
+                coilGroup.add(coil);
+            }
+            notebook.add(coilGroup);
+
+            // Xoay nhẹ cuốn sổ lúc ban đầu cho đẹp
+            notebook.rotation.y = Math.PI / 12;
+            notebook.rotation.x = Math.PI / 24;
+
+            return notebook;
+        }
+
+        // 5. Tạo 10 cuốn sổ với bìa khác nhau và thêm vào scene
+        const notebooksArray = [];
+        const numNotebooks = 10;
+        const gridCols = 5; // Số cột
+        const gridRows = 2; // Số hàng
+        const gridSpacingX = 5; // Khoảng cách giữa các cuốn sổ theo chiều X
+        const gridSpacingY = 6; // Khoảng cách giữa các cuốn sổ theo chiều Y
+
+        for (let i = 0; i < numNotebooks; i++) {
+            const notebook = createNotebook(coverTextures[i]); // Lấy texture tương ứng
+            
+            // Tính toán vị trí cột và hàng cho cuốn sổ thứ i
+            const col = i % gridCols; // Cột (0, 1, 2, 3, 4)
+            const row = Math.floor(i / gridCols); // Hàng (0, 1)
+
+            // Tính toán vị trí X và Y cụ thể, cân bằng vị trí để cả lưới nằm giữa scene
+            const posX = (col - (gridCols - 1) / 2) * gridSpacingX;
+            const posY = -(row - (gridRows - 1) / 2) * gridSpacingY;
+
+            notebook.position.set(posX, posY, 0); // Đặt vị trí
+            scene.add(notebook);
+            notebooksArray.push(notebook);
+        }
+
+        // 6. Thêm Controls
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+
+        // 7. Raycaster và Vector2 để phát hiện click
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        // 8. Event Listener nháy đúp chuột để xem chi tiết
+        window.addEventListener('dblclick', onDocumentMouseDown, false);
+
+        // 9. Hàm xử lý click detail
+        function onDocumentMouseDown(event) {
+            // Xác định tọa độ chuột
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            // Thiết lập raycaster
+            raycaster.setFromCamera(mouse, camera);
+
+            // Tìm các đối tượng bị click
+            const intersects = raycaster.intersectObjects(notebooksArray, true);
+
+            // Nếu click trúng một cuốn sổ
+            if (intersects.length > 0) {
+                // Lấy cuốn sổ bị click
+                const clickedNotebook = intersects[0].object.parent; // Lấy Group chứa cuốn sổ
+
+                // Phóng to camera đến cuốn sổ bị click (giữ nguyên bối cảnh 3D)
+                zoomInToNotebook(clickedNotebook);
+            }
+        }
+
+        // 10. Hàm phóng to xem chi tiết
+        function zoomInToNotebook(notebook) {
+            // Dịch chuyển camera đến gần cuốn sổ
+            const targetPosition = notebook.position.clone();
+            targetPosition.z += 5; // Di chuyển đến gần hơn
+
+            // Hoạt ảnh dịch chuyển camera (smooth animation)
+            new TWEEN.Tween(camera.position)
+                .to({ x: targetPosition.x, y: targetPosition.y, z: targetPosition.z }, 500) // 500ms
+                .easing(TWEEN.Easing.Quadratic.Out)
+                .start();
+
+            // Đặt target của controls là cuốn sổ được click
+            controls.target.set(notebook.position.x, notebook.position.y, notebook.position.z);
+
+            // Hiện nút "Quay lại"
+            document.getElementById('close-detail').style.display = 'block';
+        }
+
+        // 11. Event Listener nút "Quay lại"
+        document.getElementById('close-detail').addEventListener('click', zoomOutFromNotebook, false);
+
+        // 12. Hàm quay lại xem tổng thể
+        function zoomOutFromNotebook() {
+            // Di chuyển camera về vị trí tổng thể ban đầu
+            new TWEEN.Tween(camera.position)
+                .to({ x: 0, y: 10, z: 20 }, 500) // 500ms
+                .easing(TWEEN.Easing.Quadratic.Out)
+                .start();
+
+            // Đặt target của controls về giữa scene
+            controls.target.set(0, 0, 0);
+
+            // Ẩn nút "Quay lại"
+            document.getElementById('close-detail').style.display = 'none';
+        }
+
+        // 13. Cần import thư viện TWEEN.js để hoạt ảnh mượt mà
+        // Import TWEEN qua CDN (hoặc tải về)
+        const script = document.createElement('script');
+        script.src = 'https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js';
+        document.head.appendChild(script);
+
+        // 14. Vòng lặp render (cần update TWEEN)
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            TWEEN.update(); // Update TWEEN
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // 15. Cập nhật kích thước khi resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+    </script>
+</body>
+</html>
